@@ -64,7 +64,7 @@ export const CATEGORIAS_DANZA_2026: Record<string, string[]> = {
     ...DANZA_JOVENES.map(e => `Intermedia · ${e} · Combinada`),
     ...['Básico', 'Intermedia'].flatMap(n => DANZA_ADULTOS.flatMap(e =>
       ['Danza obligatoria', 'Free Dance'].map(p => `${n} · ${e} · ${p}`))),
-    'Élite · Junior B · Combinada', 'Élite · Senior B · Combinada', 'Élite · Leyenda · Combinada'
+    'Pre Élite · Senior · Combinada', 'Élite · Junior B · Combinada', 'Élite · Senior B · Combinada', 'Élite · Leyenda · Combinada'
   ],
   'Copa Gonzalez Molina': [
     ...DANZA_EDADES.map(e => `Básico · ${e} · Danza obligatoria`),

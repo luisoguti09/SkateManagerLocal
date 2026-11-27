@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const A=require('../services/licencias/anuales');
-function fixture(){
+function fixture(opciones={}){
  const tables={Licencia:[],Intento:[],Operacion:[],Historial:[]};let tail=Promise.resolve();
  function model(name){return{async findByPk(id){return tables[name].find(x=>String(x[name==='Operacion'?'paymentId':'id'])===String(id));},async findOne(o){return(await this.findAll(o))[0];},async findAll(o={}){return tables[name].filter(x=>Object.entries(o.where||{}).every(([k,v])=>v&&typeof v==='object'?Object.getOwnPropertySymbols(v).every(op=>Array.isArray(v[op])&&v[op].includes(x[k])):x[k]===v));},async create(data){const row={id:tables[name].length+1,...data,toJSON(){const {toJSON,update,...d}=this;return structuredClone(d);},async update(d){Object.assign(this,d);return this;}};tables[name].push(row);return row;}};}
  const m=Object.fromEntries(Object.keys(tables).map(n=>[n,model(n)]));
@@ -12,7 +12,7 @@ function fixture(){
  const env={MP_LICENCIAS_ENABLED:'true',MP_LICENCIAS_PILOTO_USUARIO_ID:'1'};
  const provider={renovar:async()=>{},verificar:async()=>({connected:true}),config:()=>({collectorId:'1847379019',liveMode:true}),async crear(){called++;if(providerFail)throw Error('timeout');return{id:'pref',url:'https://www.mercadopago.com.ar/checkout/test'};},async buscar(){return payments;},async pago(id){return payments.find(p=>String(p.id)===id);}};
  let time=Date.parse('2026-11-14T15:00:00-03:00');
- const service=A.service({...m,Usuario:{findByPk:async id=>id===1?u:null},Config:{findByPk:async()=>cfg},Beca:{findOne:async()=>benefit},provider,env,now:()=>time});
+ const service=A.service({...m,Usuario:{findByPk:async id=>id===1?u:null},Config:{findByPk:async()=>cfg},Beca:{findOne:async()=>benefit},provider,antecedentes:opciones.antecedentes|| (async()=>({fechaAprobacion:'2026-11-10',promocionalDisponible:false})),env,now:()=>time});
  const assign=()=>service.asignar({usuarioId:1,temporada:2027,fechaNacional:'2026-11-10',revision:0,motivo:'Verificado en padrón nacional'},99);
  const payment=(extra={})=>({id:100,external_reference:tables.Intento[0].id,collector_id:1847379019,live_mode:true,currency_id:'ARS',transaction_amount:tables.Intento[0].cotizacion.totalCentavos/100,transaction_amount_refunded:0,status:'approved',date_last_updated:'2026-11-14T18:10:00Z',date_approved:'2026-11-14T18:10:00Z',...extra});
  return{service,m,tables,u,env,cfg,assign,payment,provider,get calls(){return called;},set benefit(b){benefit=b;},set fail(b){providerFail=b;},set payments(p){payments=p;},set time(t){time=t;}};
@@ -29,9 +29,9 @@ test('100% de licencia no crea intento ni pago; beneficio de inscripciones no de
  f.benefit=null;assert.equal((await f.service.detalle(1,2027)).habilitada,false);
  const other=fixture();other.benefit={id:2,usuarioId:1,temporada:2027,porcentaje:0,porcentajeInscripciones:100,todosEventos:true,activa:true,alcance:'licencia_anual'};await other.assign();await other.service.checkout(1,2027);assert.equal(other.tables.Intento[0].cotizacion.totalCentavos,13000000);
 });
-test('beca parcial y promoción se calculan antes de MP; el intento conserva el importe',async()=>{
+test('beca parcial y promoción se calculan antes de MP; el enlace sin pagos se recalcula con historial',async()=>{
  const f=fixture();f.cfg.datos.tramos[0].descuento={activo:true,porcentaje:10,desde:'2026-11-01',hasta:'2026-12-01'};f.benefit={id:1,usuarioId:1,temporada:2027,porcentaje:50,activa:true,alcance:'licencia_anual',revision:1};await f.assign();await f.service.checkout(1,2027);assert.equal(f.tables.Intento[0].cotizacion.totalCentavos,5850000);
- f.cfg.datos.tramos[0].importe=200000;await f.service.checkout(1,2027);assert.equal(f.calls,1);assert.equal(f.tables.Intento[0].cotizacion.totalCentavos,5850000);
+ f.cfg.datos.tramos[0].importe=200000;await f.service.checkout(1,2027);assert.equal(f.calls,2);assert.equal(f.tables.Intento[0].cotizacion.totalCentavos,9000000);assert.equal(f.tables.Intento[0].cotizacion.cotizacionesAnteriores[0].totalCentavos,5850000);
 });
 test('cuenta no aprobada, piloto y llave de cobro bloquean antes de crear',async()=>{
  const f=fixture();await f.assign();for(const change of [{aprobado:false},{estado:'bloqueado'},{estado:'pendiente'}]){const orig={...f.u};Object.assign(f.u,change);await assert.rejects(()=>f.service.checkout(1,2027));Object.assign(f.u,orig);}
@@ -58,18 +58,18 @@ module.exports={fixture};
 test('checkout vencido se renueva con la misma preferencia solo si no hay pago y el importe sigue vigente',async()=>{
  const f=fixture();await f.assign();await f.service.checkout(1,2027);const id=f.tables.Intento[0].id;f.time=Date.parse('2026-11-14T17:00:00-03:00');let renews=0;f.provider.renovar=async()=>renews++;
  await f.service.checkout(1,2027);assert.equal(renews,1);assert.equal(f.calls,1);assert.equal(f.tables.Intento[0].id,id);
- f.time=Date.parse('2026-11-14T19:00:00-03:00');f.cfg.datos.tramos[0].importe=150000;await assert.rejects(()=>f.service.checkout(1,2027),e=>e.status===409);assert.equal(renews,1);
+ f.time=Date.parse('2026-11-14T19:00:00-03:00');f.cfg.datos.tramos[0].importe=150000;await f.service.checkout(1,2027);assert.equal(renews,2);assert.equal(f.tables.Intento[0].cotizacion.totalCentavos,15000000);
 });
 
-test('arancel actual: ignora fecha nacional, usa día argentino y aplica beca 95%',async()=>{
+test('arancel por aprobación: ignora fecha nacional y conserva importe al pasar el 24',async()=>{
  const f=fixture();f.cfg.datos=structuredClone(require('../services/licencias/propuesta').inicial);
  await f.service.solicitar(1,2027);f.tables.Licencia[0].fechaNacional='2026-11-25';
  f.benefit={id:1,usuarioId:1,temporada:2027,porcentaje:95,activa:true,alcance:'licencia_anual'};
  f.time=Date.parse('2026-11-25T02:30:00Z');
  assert.equal((await f.service.detalle(1,2027)).cotizacion.totalCentavos,575000);
  f.time=Date.parse('2026-11-25T03:01:00Z');
- assert.equal((await f.service.detalle(1,2027)).cotizacion.totalCentavos,650000);
- await f.service.checkout(1,2027);assert.equal(f.tables.Intento[0].cotizacion.totalCentavos,650000);
+ assert.equal((await f.service.detalle(1,2027)).cotizacion.totalCentavos,575000);
+ await f.service.checkout(1,2027);assert.equal(f.tables.Intento[0].cotizacion.totalCentavos,575000);
 });
 
 test('aprobación de cuenta basta sin documentos y sin solicitud previa para cotizar',async()=>{

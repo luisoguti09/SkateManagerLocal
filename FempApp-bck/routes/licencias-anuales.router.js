@@ -3,8 +3,8 @@ const express=require('express'),{Op}=require('sequelize');
 const {verifyToken,requireRole}=require('../middleware/auth.middleware');
 const {wrap}=require('../services/cuenta'),{fail}=require('../services/cuenta-reglas');
 const R=require('../services/licencias/cobro-reglas'),A=require('../services/licencias/anuales');
-function router({models=require('../models/licenciaanual.model'),Usuario=require('../models/usuario.model'),Config=require('../models/licenciaconfiguracion.model').Config,Beca=require('../models/licenciabeca.model').Beca,provider=require('../services/licencias/proveedor').api(),env=process.env}={}){
- const r=express.Router(),s=A.service({...models,Usuario,Config,Beca,provider,env});
+function router({models=require('../models/licenciaanual.model'),Usuario=require('../models/usuario.model'),Config=require('../models/licenciaconfiguracion.model').Config,Beca=require('../models/licenciabeca.model').Beca,antecedentes,provider=require('../services/licencias/proveedor').api(),env=process.env}={}){
+ const r=express.Router(),s=A.service({...models,Usuario,Config,Beca,provider,antecedentes,env});
  r.use((_q,res,next)=>{res.set('Cache-Control','private, no-store');next();});
  r.post('/webhook',wrap(async(req,res)=>{
   const id=req.query['data.id'];if(!R.verificarFirma({dataId:id,requestId:req.get('x-request-id'),signature:req.get('x-signature'),secret:env.MP_LICENCIAS_WEBHOOK_SECRET}))return res.status(401).json({error:'Firma inválida.'});
@@ -13,9 +13,9 @@ function router({models=require('../models/licenciaanual.model'),Usuario=require
  }));
  r.use(verifyToken);
  const year=req=>A.temporada(req.query.temporada??req.body?.temporada??env.MP_LICENCIAS_TEMPORADA??2027);
- r.get('/mia',requireRole('deportista','delegado','tecnico'),wrap(async(req,res)=>res.json(await s.detalle(req.auth.id,year(req)))));
- r.post('/solicitar',requireRole('deportista','delegado','tecnico'),wrap(async(req,res)=>{await s.solicitar(req.auth.id,year(req));res.json(await s.detalle(req.auth.id,year(req)));}));
- r.post('/checkout',requireRole('deportista','delegado','tecnico'),wrap(async(req,res)=>res.json(await (await s.solicitar(req.auth.id,year(req)),await s.checkout(req.auth.id,year(req))))));
+ r.get('/mia',requireRole('deportista','delegado','tecnico'),wrap(async(req,res)=>res.json(await s.detalle(req.auth.id,year(req),String(req.query.tipo||'normal')))));
+ r.post('/solicitar',requireRole('deportista','delegado','tecnico'),wrap(async(req,res)=>{await s.solicitar(req.auth.id,year(req));res.json(await s.detalle(req.auth.id,year(req),String(req.query.tipo||'normal')));}));
+ r.post('/checkout',requireRole('deportista','delegado','tecnico'),wrap(async(req,res)=>res.json(await (await s.solicitar(req.auth.id,year(req)),await s.checkout(req.auth.id,year(req),req.body?.tipo||'normal',req.body?.declaracionPromocional)))));
  r.post('/comprobar',requireRole('deportista','delegado','tecnico'),wrap(async(req,res)=>res.json(await s.comprobar(req.auth.id,year(req)))));
  r.use(requireRole('tesoreria','administrador'));
  r.get('/preparacion',wrap(async(_req,res)=>{

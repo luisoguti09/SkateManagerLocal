@@ -19,7 +19,7 @@ function api({env=process.env,fetcher=globalThis.fetch,receptor=require('../merc
    let u;try{u=new URL(result.init_point);}catch{fail(502,'Checkout inválido. Solicitud conservada para revisión.');}
    if(u.protocol!=='https:'||u.hostname!=='www.mercadopago.com.ar'||!result.id)fail(502,'Checkout no reconocido. Solicitud conservada para revisión.');
    return{id:String(result.id),url:u.href};
-  },async renovar(id,vence){const r=await request('/checkout/preferences/'+encodeURIComponent(id),'PUT',{expires:true,expiration_date_to:new Date(vence).toISOString()});if(String(r.id)!==String(id))fail(502,'No se confirmó la renovación del checkout.');},pago:id=>request('/v1/payments/'+encodeURIComponent(id)),
+  },async renovar(id,vence){const r=await request('/checkout/preferences/'+encodeURIComponent(id),'PUT',{expires:true,expiration_date_to:new Date(vence).toISOString()});if(String(r.id)!==String(id)||r.expires!==true||!Number.isFinite(Date.parse(r.expiration_date_to))||Math.abs(Date.parse(r.expiration_date_to)-new Date(vence).getTime())>1000)fail(502,'No se confirmó la vigencia del checkout.');},pago:id=>request('/v1/payments/'+encodeURIComponent(id)),
   async buscar(reference){const r=await request('/v1/payments/search?external_reference='+encodeURIComponent(reference)+'&limit=100&sort=date_created&criteria=desc');if(!Array.isArray(r.results)||!Number.isInteger(r.paging?.total)||r.paging.total>r.results.length)fail(502,'La consulta de pagos requiere revisión de Tesorería.');return r.results;}
  };
 }

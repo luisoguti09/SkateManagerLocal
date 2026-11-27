@@ -8,7 +8,7 @@ const Usuario={findByPk:async id=>users.find(u=>u.id===Number(id)),findAll:async
 require.cache[require.resolve('../models/usuario.model')]={exports:Usuario};
 require.cache[require.resolve('../services/cuenta')]={exports:{wrap:fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(e=>res.status(e.status||500).json({error:e.message}))}};
 f.env.MP_LICENCIAS_WEBHOOK_SECRET='webhook-local-test';let gets=0;f.provider.pago=async id=>{assert.equal(id,'100');gets++;return f.payment();};f.provider.verificar=async()=>({connected:true});
-const app=express();app.use(express.json());app.use('/licencias',require('../routes/licencias-anuales.router').router({models:f.m,Usuario,Config:{findByPk:async()=>f.cfg},Beca:{findOne:async()=>null},provider:f.provider,env:f.env}));
+const app=express();app.use(express.json());app.use('/licencias',require('../routes/licencias-anuales.router').router({models:f.m,Usuario,Config:{findByPk:async()=>f.cfg},Beca:{findOne:async()=>null},provider:f.provider,antecedentes:async()=>({fechaAprobacion:'2026-11-10',promocionalDisponible:false}),env:f.env}));
 let server,base;after(()=>server?.close());
 async function request(path,id,body,method=body?'POST':'GET',headers={}){if(!server){server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));base='http://127.0.0.1:'+server.address().port;}
  const token=id?jwt.sign({id,sv:0,rol:'tesoreria'},process.env.JWT_SECRET):null;const r=await fetch(base+'/licencias'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...headers},...(body?{body:JSON.stringify(body)}:{})});return{status:r.status,data:r.headers.get('content-type')?.includes('application/json')?await r.json():await r.text()};}
@@ -18,6 +18,8 @@ test('HTTP anual: roles reales, precio no manipulable, firma obligatoria y webho
  assert.equal((await request('/fecha-nacional',98,{},'PUT')).status,403);
  assert.equal((await request('/checkout',99,{temporada:2027})).status,403);
  assert.equal((await request('/solicitar',1,{temporada:2027})).status,200);
+ assert.equal((await request('/checkout',1,{temporada:2027,tipo:'promocional'})).status,400);
+ assert.equal((await request('/checkout',1,{temporada:2027,tipo:'promocional',declaracionPromocional:true,importe:1})).status,409);
  const body={usuarioId:1,temporada:2027,fechaNacional:'2026-11-10',revision:0,motivo:'Fecha verificada'};
  assert.equal((await request('/fecha-nacional',1,body,'PUT')).status,403);assert.equal((await request('/fecha-nacional',99,body,'PUT')).status,410);
  assert.equal((await request('/checkout',1,{temporada:2027,usuarioId:99,importe:1,porcentaje:100})).status,200);

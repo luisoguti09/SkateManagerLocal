@@ -1,7 +1,7 @@
 'use strict';
 const inicial = Object.freeze({temporada:2027,criterio:'solicitud_nacional',accesoProvisional:true,tramos:[
  {desde:'2026-11-05',hasta:'2026-11-24',importe:115000,vencimiento:'2026-12-10'},
- {desde:'2026-11-25',hasta:'2026-12-25',importe:130000,vencimiento:'2027-01-10'}
+ {desde:'2026-11-25',hasta:'2026-12-31',importe:130000,vencimiento:'2027-01-10'}
 ]});
 function fecha(s){return typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s+'T12:00:00Z'))&&new Date(s+'T12:00:00Z').toISOString().slice(0,10)===s;}
 function validar(c){
@@ -19,7 +19,8 @@ function validar(c){
  if(c.correoTesoreria!==undefined&&typeof c.correoTesoreria!=='boolean')throw new Error('Preferencia de correo inválida.');
  const avisoDias=c.avisoDias??7;if(!Number.isInteger(avisoDias)||avisoDias<0||avisoDias>90)throw new Error('El aviso debe ser entre 0 y 90 días antes.');
  const arancelesRoles={};for(const rol of ['delegado','tecnico']){const n=c.arancelesRoles?.[rol];if(n!==undefined&&n!==null&&(!Number.isSafeInteger(n)||n<=0||n>100000000))throw new Error('El importe por rol debe ser un número entero positivo o quedar vacío.');if(n!=null)arancelesRoles[rol]=n;}
- return {...(Object.keys(arancelesRoles).length?{arancelesRoles}:{}),temporada:c.temporada,criterio:'solicitud_nacional',accesoProvisional:c.accesoProvisional,avisoDias:7,correoTesoreria:true,tramos};
+ const importePromocional=c.importePromocional??100000;if(!Number.isSafeInteger(importePromocional)||importePromocional<=0||importePromocional>100000000)throw new Error('Importe promocional inválido.');
+ return {importePromocional,...(Object.keys(arancelesRoles).length?{arancelesRoles}:{}),temporada:c.temporada,criterio:'solicitud_nacional',accesoProvisional:c.accesoProvisional,avisoDias:7,correoTesoreria:true,tramos};
 }
 function asignar(c,fechaNacional){
  const config=validar(c);if(!fecha(fechaNacional))throw new Error('Fecha nacional inválida.');
@@ -71,4 +72,15 @@ function cotizarActual(c,hoy,rol='deportista'){
  const importeCentavos=importe*100,descuentoCentavos=Math.round(importeCentavos*porcentaje/100);
  return {...t,importe,rol,concepto:rol==='delegado'?'Cuota anual de delegado':rol==='tecnico'?'Licencia provincial técnica':'Licencia provincial',criterio:'inicio_pago_provincial',fechaCotizacion:hoy,importeCentavos,porcentajeDescuento:porcentaje,descuentoCentavos,totalCentavos:importeCentavos-descuentoCentavos};
 }
-module.exports={cotizarActual,inicial,validar,asignar,acceso,ajuste,alertas,cotizar,hoyArgentina};
+function cotizarAprobacion(c,hoy,rol,aprobacion,tipo='normal'){
+ if(!['normal','promocional'].includes(tipo))throw new Error('Tipo de licencia inválido.');
+ if(tipo==='promocional'&&(rol!=='deportista'||c.temporada<2027))throw new Error('La licencia promocional no corresponde a esta cuenta o temporada.');
+ if(!fecha(aprobacion)||aprobacion>hoy)throw new Error('No se encontró una fecha válida de aprobación de la cuenta. Tesorería debe revisar el historial.');
+ const config=validar(c),referencia=aprobacion<config.tramos[0].desde?config.tramos[0].desde:aprobacion;
+ const q=cotizarActual(config,referencia,rol),d=q.descuento;
+ const importe=tipo==='promocional'?config.importePromocional:q.importe;
+ const porcentaje=tipo==='normal'&&rol==='deportista'&&d.activo&&hoy>=d.desde&&hoy<=d.hasta?d.porcentaje:0;
+ const importeCentavos=importe*100,descuentoCentavos=Math.round(importeCentavos*porcentaje/100);
+ return {...q,tipoLicencia:tipo,concepto:tipo==='promocional'?'Licencia provincial promocional':q.concepto,criterio:'aprobacion_cuenta',fechaAprobacionCuenta:aprobacion,fechaCotizacion:hoy,importe,importeCentavos,porcentajeDescuento:porcentaje,descuentoCentavos,totalCentavos:importeCentavos-descuentoCentavos};
+}
+module.exports={cotizarAprobacion,cotizarActual,inicial,validar,asignar,acceso,ajuste,alertas,cotizar,hoyArgentina};

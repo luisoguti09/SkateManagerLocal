@@ -37,19 +37,21 @@ async function cotejo(req){
  const C=require('../services/cuenta');
  const etapas=new Map(await Promise.all(todos.filter(u=>u.estado==='pendiente').map(async u=>[u.id,await C.presentada(u)?'en_revision':'por_completar'])));
  const filtro=estado==='pendiente'?'en_revision':estado;
- return {clubes:[...new Set(todos.map(u=>u.club).filter(Boolean))].sort(),registros:todos.filter(u=>(!club||u.club===club)&&(!filtro||(u.estado==='pendiente'?etapas.get(u.id):u.estado)===filtro)&&(!buscar||[u.nombre,u.dni].join(' ').toLocaleLowerCase().includes(buscar))).map(u=>({id:u.id,nombre:u.nombre,dni:u.dni,club:u.club,estado:u.estado==='pendiente'?(etapas.get(u.id)==='en_revision'?'En revisión':'Por completar'):u.estado,fechaSolicitudNacional:null,estadoPago:null}))};
+ const aprobaciones=await C.Historial.findAll({where:{estado:'aprobado',accion:'estado_actualizado'},attributes:['usuarioId','createdAt'],order:[['createdAt','ASC']]});
+ const primeras=new Map();for(const h of aprobaciones)if(!primeras.has(h.usuarioId))primeras.set(h.usuarioId,h.createdAt);
+ return {clubes:[...new Set(todos.map(u=>u.club).filter(Boolean))].sort(),registros:todos.filter(u=>(!club||u.club===club)&&(!filtro||(u.estado==='pendiente'?etapas.get(u.id):u.estado)===filtro)&&(!buscar||[u.nombre,u.dni].join(' ').toLocaleLowerCase().includes(buscar))).map(u=>({id:u.id,nombre:u.nombre,dni:u.dni,club:u.club,estado:u.estado==='pendiente'?(etapas.get(u.id)==='en_revision'?'En revisión':'Por completar'):u.estado,fechaAprobacionCuenta:primeras.get(u.id)||null,fechaSolicitudNacional:null,estadoPago:null}))};
 }
 router.get('/cotejo',requireRole('tesoreria'),wrap(async(req,res)=>res.json(await cotejo(req))));
 router.get('/cotejo.csv',requireRole('tesoreria'),wrap(async(req,res)=>{
  const {registros}=await cotejo(req);
  csv(res,'cotejo-nacional-2027.csv',[
- ['usuarioId','nombre','dni','club','estadoCuenta','fechaSolicitudNacional','importeProvincialVerificado','observacion'],
- ...registros.map(u=>[u.id,u.nombre,u.dni,u.club,u.estado,'','','Pendiente de cotejo nacional; no acredita pago'])]);
+ ['usuarioId','nombre','dni','club','estadoCuenta','primeraAprobacionCuenta','fechaSolicitudNacional','importeProvincialVerificado','observacion'],
+ ...registros.map(u=>[u.id,u.nombre,u.dni,u.club,u.estado,u.fechaAprobacionCuenta?new Date(u.fechaAprobacionCuenta).toISOString():'','','','Pendiente de cotejo nacional; no acredita pago'])]);
 }));
 router.get('/aranceles.csv',wrap(async(req,res)=>{
  const year=temporada(req),row=await Config.findByPk(year);if(!row&&year!==2027)return res.status(404).json({error:'Guardá los periodos de esta temporada antes de exportar.'});const c=P.validar(row?.datos||P.inicial);
  csv(res,'aranceles-licencias-'+year+'.csv',[
- ['Temporada','Periodo','Revisión','Arancel desde','Arancel hasta inclusive','Importe base ARS','Vencimiento pago','Descuento porcentaje','Descuento desde','Descuento hasta','Estado','Cuota delegado ARS','Licencia técnica ARS'],
- ...c.tramos.map(t=>[c.temporada,t.nombre,row?.revision??0,t.desde,t.hasta,t.importe,t.vencimiento,t.descuento.activo?t.descuento.porcentaje:0,t.descuento.desde,t.descuento.hasta,'Configuración',c.arancelesRoles?.delegado??'',c.arancelesRoles?.tecnico??''])]);
+ ['Temporada','Periodo','Revisión','Arancel desde','Arancel hasta inclusive','Importe base ARS','Vencimiento pago','Descuento porcentaje','Descuento desde','Descuento hasta','Estado','Cuota delegado ARS','Licencia técnica ARS','Licencia promocional ARS'],
+ ...c.tramos.map(t=>[c.temporada,t.nombre,row?.revision??0,t.desde,t.hasta,t.importe,t.vencimiento,t.descuento.activo?t.descuento.porcentaje:0,t.descuento.desde,t.descuento.hasta,'Configuración',c.arancelesRoles?.delegado??'',c.arancelesRoles?.tecnico??'',c.importePromocional])]);
 }));
 module.exports=router;
