@@ -7,12 +7,12 @@ function documentos(u,hoy){return u?.rol==='deportista'&&u.estado==='aprobado'&&
 function motivoCierre(env,id,year){if(year!==Number(env.MP_LICENCIAS_TEMPORADA||2027))return 'temporada';if(String(env.MP_LICENCIAS_ENABLED||'').trim().toLowerCase()!=='true')return 'cerrado';const piloto=String(env.MP_LICENCIAS_PILOTO_USUARIO_ID||'').trim();return piloto&&String(id)!==piloto?'piloto':null;}
 function permisoCobro(env,usuarioId,year){if(year!==Number(env.MP_LICENCIAS_TEMPORADA||2027))fail(403,'El cobro de esta temporada no está abierto.');if(String(env.MP_LICENCIAS_ENABLED||'').trim().toLowerCase()!=='true')fail(503,'El cobro de licencias todavía no está habilitado.');if(String(env.MP_LICENCIAS_PILOTO_USUARIO_ID||'').trim()&&String(usuarioId)!==String(env.MP_LICENCIAS_PILOTO_USUARIO_ID).trim())fail(403,'El cobro está en verificación inicial. Tesorería avisará cuando se habilite.');}
 function exentaVigente(l,b){return l.estado==='exenta'&&b?.activa===true&&b.porcentaje===100&&b.usuarioId===l.usuarioId&&b.temporada===l.temporada&&b.id===l.exencion?.becaId;}
-function service({Licencia,Intento,Operacion,Historial,Usuario,Config,Beca,provider,antecedentes=require('./antecedentes').consultar({CuentaHistorial:require('../../models/cuentahistorial.model'),Padron:require('../../models/padron.model'),Licencia}),env=process.env,now=Date.now}){
+function service({Licencia,Intento,Operacion,Historial,Usuario,Config,Beca,provider,beneficioCud=require('../cud').efectiva,antecedentes=require('./antecedentes').consultar({CuentaHistorial:require('../../models/cuentahistorial.model'),Padron:require('../../models/padron.model'),Licencia}),env=process.env,now=Date.now}){
  const fecha=()=>V.hoyArgentina(new Date(now()));
  const transaction=fn=>Licencia.sequelize.transaction(fn);
  const audit=(l,actorId,accion,datos,t)=>Historial.create({licenciaId:l.id,actorId,accion,datos},{transaction:t});
  async function usuario(id,t){const u=await Usuario.findByPk(id,t?{transaction:t,lock:t.LOCK.UPDATE}:{});if(!u||!['deportista','delegado','tecnico'].includes(u.rol))fail(404,'Cuenta no encontrada para cobro anual.');return u;}
- const beca=(id,year,t)=>Beca.findOne({where:{usuarioId:id,temporada:year},...(t?{transaction:t,lock:t.LOCK.UPDATE}:{})});
+ const beca=async(id,year,t)=>beneficioCud(id,year,t,await Beca.findOne({where:{usuarioId:id,temporada:year},...(t?{transaction:t,lock:t.LOCK.UPDATE}:{})}));
  async function cotizacion(l,b,t,tipo='normal'){
   const config=await Config.findByPk(l.temporada,t?{transaction:t,lock:t.LOCK.UPDATE}:{});
   if(!config)fail(409,'Tesorería debe guardar los periodos de esta temporada.');

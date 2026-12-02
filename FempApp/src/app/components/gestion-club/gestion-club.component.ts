@@ -35,7 +35,7 @@ export class GestionClubComponent implements OnInit{
  panel:any=null;seleccion:any=null;perfiles:any[]=[];eventosAbm:any[]=[];eventoId=0;seleccionEvento=0;seleccionAnterior:number[]=[];elegidos:Record<number,boolean>={};buscar='';busy=false;error='';mensaje='';
  disciplinasPerfil(p:any){return p.deporte==='ROLLER FREESTYLE'?['STREET','PARK (BOWL)']:DISCIPLINAS;}
  disciplinas=DISCIPLINAS;licencias=LICENCIAS;
- modalidades(p:any){return p.disciplina==='Danza'?['Individual','Parejas']:MODALIDADES;}
+ modalidades(p:any){return p.disciplina==='Danza'?['Individual','Parejas','Adaptados']:MODALIDADES;}
  divisionales(p:any){return p.origenCategoria==='PROMOS_FEMPA'?(p.disciplina==='Libre'?['Promos FEMPA']:[]):p.disciplina==='Danza'?Object.keys(CATEGORIAS_DANZA_2026):DIVISIONALES;}
  categorias(p:any){if(p.deporte==='ROLLER FREESTYLE')return ['PRO FEMENINO','PRO MASCULINO','JUNIOR FEMENINO','JUNIOR MASCULINO'];return categoriasPerfil(p.disciplina,p.origenCategoria,p.divisional);}
  temporadas(p:any){const y=new Date().getFullYear();return [...new Set([String(p.temporada||y),String(y-1),String(y),String(y+1)])].sort();}

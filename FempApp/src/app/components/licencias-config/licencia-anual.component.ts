@@ -1,3 +1,4 @@
+import {CudComponent} from '../cud/cud.component';
 import {Component,inject,ChangeDetectorRef,ElementRef} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
@@ -6,12 +7,12 @@ import {HttpClient} from '@angular/common/http';
 import {finalize} from 'rxjs';
 import {AuthService} from '../../services/auth.service';
 import {environment} from '../../../environments/environment';
-@Component({standalone:true,imports:[CommonModule,FormsModule,RouterLink],template:`
+@Component({standalone:true,imports:[CudComponent,CommonModule,FormsModule,RouterLink],template:`
 <main><header class="page-header"><img src="assets/icons/MARCAFEMPA1.png" alt="FEMPA"><span class="eyebrow">FEMPA · TU CUENTA</span><a [routerLink]="gestion?'/dashboard-tesoreria':'/perfil'">{{gestion?'← Tesorería':'Mi perfil'}}</a><h1>{{gestion?'Pagos de licencias':titulo}}</h1><a *ngIf="!gestion && datos && !datos.requierePago" [routerLink]="dashboard">{{datos.puedePostergar?'Pagar más adelante · Ir a mi panel →':'Ir a mi panel →'}}</a><button *ngIf="!gestion" (click)="salir()">Cerrar sesión</button>
 </header><p *ngIf="error" role="alert" class="alerta">{{error}}</p><p *ngIf="mensaje" role="status">{{mensaje}}</p>
 <section class="periodo"><label>Temporada<input type="number" [(ngModel)]="temporada" min="2020" max="2100" [disabled]="busy"></label><button (click)="cargar()" [disabled]="busy">Consultar temporada</button></section>
 <ng-container *ngIf="!gestion && datos"><p class="season">Temporada {{datos.temporada}}</p><p>{{datos.rol==='delegado'?'Pago único de cuota anual':'Pago único de licencia anual provincial'}}</p>
-<p *ngIf="datos.puedePostergar">Podés pagar ahora o hasta el 10 de diciembre de 2026 inclusive y seguir usando tu panel. Desde el 11 necesitarás el pago confirmado o una exención vigente.</p><p>Estado: <strong>{{estado(datos.licencia?.estado)}}</strong></p><p *ngIf="datos.habilitada">Pago anual confirmado o exención vigente.</p>
+<app-cud *ngIf="datos.rol==='deportista'" [temporada]="datos.temporada"></app-cud><p *ngIf="datos.puedePostergar">Podés pagar ahora o hasta el 10 de diciembre de 2026 inclusive y seguir usando tu panel. Desde el 11 necesitarás el pago confirmado o una exención vigente.</p><p>Estado: <strong>{{estado(datos.licencia?.estado)}}</strong></p><p *ngIf="datos.habilitada">Pago anual confirmado o exención vigente.</p>
 <p *ngIf="!datos.cuentaAprobada">Tu cuenta necesita aprobación para pagar.</p><p *ngIf="!datos.cobrosHabilitados">{{avisoCobro}}</p><p *ngIf="datos.aviso">{{datos.aviso}}</p>
 <section *ngIf="datos.promocionalDisponible && !datos.habilitada"><label>Tipo de licencia<select [(ngModel)]="tipoLicencia" (ngModelChange)="declaracionPromocional=false;cargar()" [disabled]="busy"><option value="normal">Licencia provincial</option><option value="promocional">Licencia provincial promocional</option></select></label><p *ngIf="tipoLicencia==='promocional'">Exclusiva para quienes nunca se federaron. Si tenés antecedentes federativos, corresponde la licencia provincial normal.</p><label *ngIf="tipoLicencia==='promocional'"><input type="checkbox" [(ngModel)]="declaracionPromocional">Declaro que nunca me federé.</label></section>
 <div class="resumen-pago" *ngIf="datos.cotizacion as q"><p>{{q.concepto}}</p><p>Arancel: {{moneda(q.importeArancelCentavos)}}</p><p *ngIf="q.descuentoCentavos">Descuento del periodo: {{moneda(q.descuentoCentavos)}}</p><p *ngIf="q.porcentaje">Beca anual: {{q.porcentaje}}% · {{moneda(q.beneficioCentavos)}}</p><h2>Total: {{moneda(q.totalCentavos)}}</h2></div>

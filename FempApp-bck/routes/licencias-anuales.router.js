@@ -3,8 +3,8 @@ const express=require('express'),{Op}=require('sequelize');
 const {verifyToken,requireRole}=require('../middleware/auth.middleware');
 const {wrap}=require('../services/cuenta'),{fail}=require('../services/cuenta-reglas');
 const R=require('../services/licencias/cobro-reglas'),A=require('../services/licencias/anuales');
-function router({models=require('../models/licenciaanual.model'),Usuario=require('../models/usuario.model'),Config=require('../models/licenciaconfiguracion.model').Config,Beca=require('../models/licenciabeca.model').Beca,antecedentes,provider=require('../services/licencias/proveedor').api(),env=process.env}={}){
- const r=express.Router(),s=A.service({...models,Usuario,Config,Beca,provider,antecedentes,env});
+function router({models=require('../models/licenciaanual.model'),Usuario=require('../models/usuario.model'),Config=require('../models/licenciaconfiguracion.model').Config,Beca=require('../models/licenciabeca.model').Beca,antecedentes,beneficioCud,provider=require('../services/licencias/proveedor').api(),env=process.env}={}){
+ const r=express.Router(),s=A.service({...models,Usuario,Config,Beca,provider,antecedentes,beneficioCud,env});
  r.use((_q,res,next)=>{res.set('Cache-Control','private, no-store');next();});
  r.post('/webhook',wrap(async(req,res)=>{
   const id=req.query['data.id'];if(!R.verificarFirma({dataId:id,requestId:req.get('x-request-id'),signature:req.get('x-signature'),secret:env.MP_LICENCIAS_WEBHOOK_SECRET}))return res.status(401).json({error:'Firma inválida.'});

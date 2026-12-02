@@ -125,6 +125,8 @@ app.use('/roles', require('./routes/rol.router'));
 app.use('/documentacion', require('./routes/documentacion.router'));
 app.use('/usuarios', require('./routes/usuarios.router'));
 app.use('/auth', require('./routes/auth.router'));
+app.use('/cud', require('./routes/cud.router'));
+app.use('/federado', require('./routes/federado.router'));
 app.use('/cuenta', require('./routes/cuenta.router'));
 app.use('/tecnica', require('./routes/tecnica.router'));
 app.use('/licencias-anuales',require('./routes/licencias-anuales.router').router());
@@ -149,6 +151,7 @@ app.get('/', (req, res) => {
 async function start() {
   await db.sequelize.authenticate();
   await require('./services/nombres-esquema').preparar(db.sequelize);
+  for(const m of Object.values(require('./models/cud.model')))await m.sync();
   await db.Usuario.findOne({attributes:['id','sessionVersion','revision','camposCorregir','solicitaLicenciaProvincial']});
   await db.CuentaCorreo.count();await db.CuentaHistorial.count();await db.CuentaReset.count();
   require('./services/cuenta-correo').start();

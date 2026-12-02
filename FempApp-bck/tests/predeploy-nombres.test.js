@@ -6,6 +6,8 @@ test('predeploy prepara columnas antes de consultar usuarios en roles, también 
   const qi={describeTable:async()=>cols,addColumn:async(t,k,d)=>{cols[k]=d;},showIndex:async()=>[],addIndex:async()=>{}};
   const seq={authenticate:async()=>{},getQueryInterface:()=>qi,close:async()=>close()};
   const req=n=>{
+   if(n.includes('cud.model'))return {Cud:{sync:async()=>{}},Audit:{sync:async()=>{}},Certificado:{sync:async()=>{}}};
+   if(n.includes('nombres-normalizar'))return {normalizar:async()=>{assert.equal(consultas,run+1);}};
    if(n==='dotenv')return {config(){}};
    if(n==='sequelize')return require('sequelize');
    if(n.includes('config/database'))return seq;

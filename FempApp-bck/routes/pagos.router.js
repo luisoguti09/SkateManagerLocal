@@ -80,7 +80,6 @@ router.post(
   ...auth,
   roles('deportista'),
   wrap(async (req, res) => {
-    mpConfigurado();
     const eventoId = R.id(req.body.eventoId),
       usuarioId = req.auth.id;
     if (req.body.usuarioId != null && Number(req.body.usuarioId) !== usuarioId)
@@ -97,7 +96,8 @@ router.post(
         lock: t.LOCK.UPDATE,
       });
       if (!cargo) R.fail(409, 'Tu inscripción no tiene un cargo confirmado.');
-      if (['pagado', 'sin_cargo', 'requiere_revision'].includes(cargo.estado))
+      if(cargo.estado==='sin_cargo')return {exento:true};
+      if (['pagado', 'requiere_revision'].includes(cargo.estado))
         R.fail(
           409,
           'La inscripción ya está pagada, es gratuita o requiere revisión de Tesorería.',
@@ -115,7 +115,14 @@ router.post(
       if (R.centavos(cargo.montoComision) !== 0 || R.centavos(cargo.montoTotal) !== R.centavos(cargo.montoBase) ||
         (existente && (R.centavos(existente.montoComision) !== 0 || R.centavos(existente.montoTotal) !== R.centavos(cargo.montoBase))))
         R.fail(409, 'Tesorería debe revisar este cargo anterior antes de habilitar el pago.');
-      if (existente) return { nuevo: false, pago: existente };
+      if (existente) {
+        const propuesta=await require('../services/inscripciones-beneficio').cotizar(cargo,ev,t);
+        if(R.centavos(propuesta.montoTotal)!==R.centavos(existente.montoTotal))R.fail(409,'Tu beneficio cambió. Contactá a Tesorería para revisar el enlace de pago anterior.');
+        return { nuevo: false, pago: existente };
+      }
+      await require('../services/inscripciones-beneficio').actualizar(cargo,ev,t);
+      if(cargo.estado==='sin_cargo')return {exento:true};
+      mpConfigurado();
       const snapshots = cargo.participacionesSnapshot;
       const clubs = [...new Set(snapshots.map((x) => x.club).filter(Boolean))];
       const clubIds = [...new Set(snapshots.map((x) => x.clubId))];
@@ -150,6 +157,7 @@ router.post(
       );
       return { nuevo: true, pago, ev };
     });
+    if(prepared.exento)return res.json({exento:true,mensaje:'Inscripción confirmada sin cargo.'});
     if (!prepared.nuevo) return res.json(datosCheckout(prepared.pago));
     const { pago, ev } = prepared;
     const pref = {
@@ -226,7 +234,6 @@ router.get(
   ...auth,
   roles('deportista', 'tesoreria'),
   wrap(async (req, res) => {
-    mpConfigurado();
     const paymentId = R.id(req.query.payment_id);
     const payment = await mpPayments.get({ id: paymentId });
     const local = await db.Pago.findOne({
@@ -251,7 +258,6 @@ router.get(
 router.post(
   '/webhook',
   wrap(async (req, res) => {
-    mpConfigurado();
     if (!R.firmaValida(req.query, req.headers, process.env.MP_WEBHOOK_SECRET)) {
       const signature = String(req.headers['x-signature'] || '');
       const parts = Object.fromEntries(

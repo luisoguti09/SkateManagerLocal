@@ -73,7 +73,7 @@ export class RegistroComponent implements OnDestroy {
   ngOnInit() {
     this.catalogo.listar().pipe(takeUntil(this.destroy$)).subscribe({next:ds=>this.deportes=ds,error:()=>this.errorDeportes='No se pudo cargar el catálogo. Actualizá la página antes de registrarte.'});
     this.form = this.fb.group({
-      nombre: [''],
+      nombre: [''],tieneCud:[false],
       apellido: ['',Validators.required],nombres: ['',Validators.required],
       edad: [null, [Validators.required, Validators.min(0), Validators.pattern(/^\d+$/)]],
       email: ['', [Validators.required, Validators.email]],
@@ -284,7 +284,7 @@ export class RegistroComponent implements OnDestroy {
       dni,
       cuil: this.esDeportista ? raw.cuil : null,
       deporte: this.esDeportista ? raw.deporte : null,
-      rolId,
+      rolId,tieneCud:this.esDeportista&&raw.tieneCud===true,
       clubId: this.clubSeleccionado?.id ?? null,
       club: this.clubSeleccionado?.nombre ?? this.pers?.club ?? null,
       ...(rolId === 3 ? { nivel: raw.nivel } : {})

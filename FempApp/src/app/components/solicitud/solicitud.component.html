@@ -3,7 +3,7 @@
  <div class="acciones barra"><a *ngIf="u?.estado==='aprobado'" class="boton" [routerLink]="destino">← Volver</a><button type="button" class="secundario" (click)="cargar()" [disabled]="busy">Actualizar estado</button><button type="button" class="secundario" (click)="salir()" [disabled]="busy">Cerrar sesión</button></div>
  <p *ngIf="error" class="error" role="alert" tabindex="-1">{{error}}</p>
  <p *ngIf="busy" class="procesando" role="status">Procesando… Esperá la confirmación antes de cerrar.</p>
- <ng-container *ngIf="u">
+ <ng-container *ngIf="u"><app-cud *ngIf="u.rol==='deportista'" [usuarioId]="u.id"></app-cud>
  <section class="panel estado-panel" data-estado tabindex="-1">
   <span class="estado" [ngClass]="u.estado">{{u.estado==='pendiente' && !u.solicitudEnviada ? "Paso 2 · Datos y documentos" : tituloEstado}}</span>
   <p *ngIf="ok" class="ok" role="status">{{ok}}</p>

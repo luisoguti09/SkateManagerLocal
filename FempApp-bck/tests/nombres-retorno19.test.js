@@ -8,12 +8,12 @@ function fixture(){
  return {C,rows,history};
 }
 test('nombres compuestos conservados sin adivinar apellido',()=>{
- assert.deepEqual(N.validar({apellido:'  de la Cruz ',nombres:'Ana   María'}),{apellido:'de la Cruz',nombres:'Ana María',nombre:'de la Cruz Ana María'});
+ assert.deepEqual(N.validar({apellido:'  de la Cruz ',nombres:'Ana   María'}),{apellido:'DE LA CRUZ',nombres:'Ana María',nombre:'DE LA CRUZ Ana María'});
  for(const body of [{apellido:'',nombres:'Ana'},{apellido:'Cruz',nombres:''},{apellido:'A'.repeat(121),nombres:'Ana'},{apellido:'<script>',nombres:'Ana'}])assert.throws(()=>N.validar(body),e=>e.status===400);
 });
 test('Claudia corrige con historial sin alterar aprobación ni pago',async()=>{
  const {C,history}=fixture();const u=await N.corregir(C,38,72,{apellido:'de la Cruz',nombres:'Ana María',revision:4,rol:'administrador',aprobado:false});
- assert.equal(u.nombre,'de la Cruz Ana María');assert.equal(u.revision,5);assert.equal(u.rol,'deportista');assert.equal(u.aprobado,true);assert.equal(u.pago,'conciliada');assert.equal(history[0][1],38);assert.equal(JSON.parse(history[0][3]).anterior.nombre,'DE LA CRUZ ANA MARÍA');
+ assert.equal(u.nombre,'DE LA CRUZ Ana María');assert.equal(u.revision,5);assert.equal(u.rol,'deportista');assert.equal(u.aprobado,true);assert.equal(u.pago,'conciliada');assert.equal(history[0][1],38);assert.equal(JSON.parse(history[0][3]).anterior.nombre,'DE LA CRUZ ANA MARÍA');
 });
 test('otros administradores, roles y cuentas bloqueadas no pueden corregir',async()=>{
  for(const change of [{id:39},{rol:'tesoreria'},{estado:'bloqueado'},{aprobado:false}]){

@@ -147,7 +147,7 @@
           </mat-form-field>
           <div *ngIf="errorMsg" class="error-message" role="alert">{{ errorMsg }}</div>
           <section>
-            <button mat-raised-button color="primary" type="submit"
+            <label *ngIf="esDeportista"><input type="checkbox" formControlName="tieneCud"> Tengo CUD</label><p *ngIf="esDeportista && form.get('tieneCud')?.value">Podrás adjuntar el certificado en el siguiente paso.</p><button mat-raised-button color="primary" type="submit"
               [disabled]="cargando || cargandoBuscar || cargandoRoles || cargandoClubes || !!errorRoles || !!errorClubes || !!successMsg">
               <mat-progress-spinner *ngIf="cargando" mode="indeterminate" diameter="20"
                 color="accent"></mat-progress-spinner>

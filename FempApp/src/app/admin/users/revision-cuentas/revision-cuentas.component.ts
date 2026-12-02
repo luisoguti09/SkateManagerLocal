@@ -1,3 +1,4 @@
+import {CudComponent} from '../../../components/cud/cud.component';
 import {AuthService} from '../../../services/auth.service';
 import {Component,OnInit,OnDestroy,inject,ChangeDetectorRef,ElementRef} from '@angular/core';
 import {DomSanitizer,SafeResourceUrl} from '@angular/platform-browser';
@@ -7,7 +8,7 @@ import {FormsModule} from '@angular/forms';
 import {Router} from '@angular/router';
 import {finalize,switchMap,catchError,EMPTY} from 'rxjs';
 import {CuentaService,estados,camposCuenta,guardarArchivo} from '../../../services/cuenta.service';
-@Component({selector:'app-revision-cuentas',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./revision-cuentas.component.html',styleUrls:['./revision-cuentas.component.scss']})
+@Component({selector:'app-revision-cuentas',standalone:true,imports:[CudComponent,CommonModule,FormsModule],templateUrl:'./revision-cuentas.component.html',styleUrls:['./revision-cuentas.component.scss']})
 export class RevisionCuentasComponent implements OnInit,OnDestroy{
  private auth=inject(AuthService);
  get puedeCorregirNombre(){return Number(this.auth.getUsuario()?.id)===38&&this.auth.hasRole('administrador');}

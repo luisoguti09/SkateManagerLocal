@@ -102,7 +102,7 @@ export class MyProfileComponent implements OnInit {
   public errorClubes = '';
 
   public disciplinas = DISCIPLINAS;
-  get modalidades(): string[] { return this.nuevoPerfil.disciplina === 'Danza' ? ['Individual', 'Parejas'] : MODALIDADES; }
+  get modalidades(): string[] { return this.nuevoPerfil.disciplina === 'Danza' ? ['Individual', 'Parejas', 'Adaptados'] : MODALIDADES; }
   public licencias = LICENCIAS;
   get divisionales(): string[] {
     if (this.nuevoPerfil.origenCategoria === 'PROMOS_FEMPA') return this.nuevoPerfil.disciplina === 'Libre' ? ['Promos FEMPA'] : [];

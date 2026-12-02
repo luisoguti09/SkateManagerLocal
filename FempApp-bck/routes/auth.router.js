@@ -112,6 +112,7 @@ router.post('/register', async (req, res) => {
       solicitaLicenciaProvincial: isDep,
       rolSolicitado: rolCanon
     },{transaction:t});
+    if(isDep&&req.body.tieneCud===true)await require('../models/cud.model').Cud.create({usuarioId:u.id,temporada:Number(process.env.MP_LICENCIAS_TEMPORADA)||2027,estado:'pendiente',revision:0},{transaction:t});
     await C.historial(u,u.id,'registro',null,t);
     // El aviso de solicitud se genera al pulsar Enviar, no al crear la cuenta.
     return u;

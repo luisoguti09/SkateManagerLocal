@@ -18,6 +18,7 @@ import { EventsListComponent } from './admin/eventos/events-list/events-list.com
 import { EventQrComponent } from './admin/eventos/event-qr/event-qr.component';
 
 export const routes: Routes = [
+  {path:'mi-certificado',canActivate:[sessionGuard],loadComponent:()=>import('./components/federado/federado.component').then(m=>m.FederadoComponent)},
   { path: 'mi-solicitud', canActivate: [sessionGuard], loadComponent: () => import('./components/solicitud/solicitud.component').then(m => m.SolicitudComponent) },
   { path: 'recuperar-cuenta', loadComponent: () => import('./components/recuperar-cuenta/recuperar-cuenta.component').then(m => m.RecuperarCuentaComponent) },
   { path: 'login', component: LoginComponent }, // canActivate: [noAuthGuard] },

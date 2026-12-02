@@ -254,6 +254,7 @@ export class CircuitoEventoComponent implements OnInit, OnChanges {
           this.options,
         ),
       );
+      if(r.exento){this.ocupado=false;await this.cargar();return;}
       if (typeof r.init_point !== 'string' || !r.init_point.startsWith('https://')) {
         throw new Error('Respuesta de checkout inválida');
       }
