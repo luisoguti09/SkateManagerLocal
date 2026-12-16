@@ -5,7 +5,7 @@ function validar(body){
  if(!apellido||!nombres||apellido.length>120||nombres.length>120||/[\p{Cc}<>]/u.test(apellido+nombres))fail(400,'Completá apellidos y nombres (hasta 120 caracteres cada uno).');
  const f=require('./nombres-formato').formatear(apellido,nombres);return {...f,nombre:f.apellido+' '+f.nombres};
 }
-const autorizado=u=>Number(u?.id)===38&&u.rol==='administrador'&&u.estado==='aprobado'&&!!u.aprobado;
+const autorizado=u=>u?.rol==='administrador'&&u.estado==='aprobado'&&!!u.aprobado;
 async function corregir(C,actorId,id,body){
  const data=validar(body);
  await C.Usuario.sequelize.transaction(async t=>{

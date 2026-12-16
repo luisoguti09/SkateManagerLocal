@@ -11,7 +11,7 @@ import {CuentaService,estados,camposCuenta,guardarArchivo} from '../../../servic
 @Component({selector:'app-revision-cuentas',standalone:true,imports:[CudComponent,CommonModule,FormsModule],templateUrl:'./revision-cuentas.component.html',styleUrls:['./revision-cuentas.component.scss']})
 export class RevisionCuentasComponent implements OnInit,OnDestroy{
  private auth=inject(AuthService);
- get puedeCorregirNombre(){return Number(this.auth.getUsuario()?.id)===38&&this.auth.hasRole('administrador');}
+ get puedeCorregirNombre(){return this.auth.hasRole('administrador');}
  apellidoEditar='';nombresEditar='';
  guardarNombre(){if(this.busy||!this.u)return;this.busy=true;this.error='';this.ok='';this.api.corregirNombre(this.u.id,{apellido:this.apellidoEditar,nombres:this.nombresEditar,revision:this.u.revision}).pipe(finalize(()=>this.busy=false)).subscribe({next:u=>{this.u=u;this.ok='Nombre actualizado.';},error:e=>this.error=e.error?.error||'No se pudo guardar el nombre.'});}
  private sanitizer=inject(DomSanitizer);

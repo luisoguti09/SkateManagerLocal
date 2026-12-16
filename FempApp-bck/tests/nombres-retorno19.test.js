@@ -11,12 +11,12 @@ test('nombres compuestos conservados sin adivinar apellido',()=>{
  assert.deepEqual(N.validar({apellido:'  de la Cruz ',nombres:'Ana   María'}),{apellido:'DE LA CRUZ',nombres:'Ana María',nombre:'DE LA CRUZ Ana María'});
  for(const body of [{apellido:'',nombres:'Ana'},{apellido:'Cruz',nombres:''},{apellido:'A'.repeat(121),nombres:'Ana'},{apellido:'<script>',nombres:'Ana'}])assert.throws(()=>N.validar(body),e=>e.status===400);
 });
-test('Claudia corrige con historial sin alterar aprobación ni pago',async()=>{
- const {C,history}=fixture();const u=await N.corregir(C,38,72,{apellido:'de la Cruz',nombres:'Ana María',revision:4,rol:'administrador',aprobado:false});
- assert.equal(u.nombre,'DE LA CRUZ Ana María');assert.equal(u.revision,5);assert.equal(u.rol,'deportista');assert.equal(u.aprobado,true);assert.equal(u.pago,'conciliada');assert.equal(history[0][1],38);assert.equal(JSON.parse(history[0][3]).anterior.nombre,'DE LA CRUZ ANA MARÍA');
+test('Una administradora distinta de Claudia corrige con historial sin alterar aprobación ni pago',async()=>{
+ const {C,rows,history}=fixture();rows[0].id=42;const u=await N.corregir(C,42,72,{apellido:'de la Cruz',nombres:'Ana María',revision:4,rol:'administrador',aprobado:false});
+ assert.equal(u.nombre,'DE LA CRUZ Ana María');assert.equal(u.revision,5);assert.equal(u.rol,'deportista');assert.equal(u.aprobado,true);assert.equal(u.pago,'conciliada');assert.equal(history[0][1],42);assert.equal(JSON.parse(history[0][3]).anterior.nombre,'DE LA CRUZ ANA MARÍA');
 });
-test('otros administradores, roles y cuentas bloqueadas no pueden corregir',async()=>{
- for(const change of [{id:39},{rol:'tesoreria'},{estado:'bloqueado'},{aprobado:false}]){
+test('otros roles y cuentas bloqueadas no pueden corregir',async()=>{
+ for(const change of [{rol:'tesoreria'},{estado:'bloqueado'},{aprobado:false}]){
  const {C,rows,history}=fixture();Object.assign(rows[0],change);
  await assert.rejects(N.corregir(C,rows[0].id,72,{apellido:'Cruz',nombres:'Ana',revision:4}),e=>e.status===403);assert.equal(rows[1].revision,4);assert.equal(history.length,0);
  }
