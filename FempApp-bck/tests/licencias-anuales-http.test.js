@@ -17,7 +17,12 @@ const Sede={findAll:async ({where})=>{
  assert.deepEqual(where.id[require('sequelize').Op.in],[5]);
  return [{id:5,clubId:4,nombre:'Belén'}];
 }};
-const app=express();app.use(express.json());app.use('/licencias',require('../routes/licencias-anuales.router').router({models:f.m,Usuario,Perfil,Sede,Config:{findByPk:async()=>f.cfg},Beca:{findOne:async()=>null},provider:f.provider,beneficioCud:async(_id,_y,_t,b)=>b,antecedentes:async()=>({fechaAprobacion:'2026-11-10',promocionalDisponible:false}),env:f.env}));
+let cudEstado=null;
+const Cud={findAll:async ({where})=>{
+ assert.equal(where.temporada,2027);assert.equal(where.estado,'aprobado');
+ return cudEstado==='aprobado'?[{usuarioId:f.u.id,estado:cudEstado,archivo:'privado.pdf'}]:[];
+}};
+const app=express();app.use(express.json());app.use('/licencias',require('../routes/licencias-anuales.router').router({models:f.m,Usuario,Perfil,Sede,Cud,Config:{findByPk:async()=>f.cfg},Beca:{findOne:async()=>null},provider:f.provider,beneficioCud:async(_id,_y,_t,b)=>b,antecedentes:async()=>({fechaAprobacion:'2026-11-10',promocionalDisponible:false}),env:f.env}));
 let server,base;after(()=>server?.close());
 async function request(path,id,body,method=body?'POST':'GET',headers={}){if(!server){server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));base='http://127.0.0.1:'+server.address().port;}
  const token=id?jwt.sign({id,sv:0,rol:'tesoreria'},process.env.JWT_SECRET):null;const r=await fetch(base+'/licencias'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...headers},...(body?{body:JSON.stringify(body)}:{})});return{status:r.status,data:r.headers.get('content-type')?.includes('application/json')?await r.json():await r.text()};}
@@ -27,6 +32,18 @@ test('Tesorería ve la sede en una licencia pendiente, aun sin operación de pag
  assert.deepEqual(r.data.usuarios[0].operaciones,[]);
  const csv=await request('/exportar.csv?temporada=2027&estadoPago=pendientes',99);
  assert.equal(csv.status,200);assert.ok(csv.data.includes('"sede"'));assert.ok(csv.data.includes('"Belén"'));
+});
+
+test('CUD aprobado: figura exenta sin iniciar un pago, incluso en CSV y resumen',async()=>{
+ cudEstado='aprobado';
+ try {
+  assert.equal((await request('/movimientos?estadoPago=pendientes',99)).data.total,0);
+  const r=await request('/movimientos?estadoPago=exentos',99);
+  assert.equal(r.data.total,1);assert.equal(r.data.usuarios[0].estadoPago,'exenta');
+  assert.equal(r.data.usuarios[0].licencia,null);assert.equal(r.data.resumen.sinIniciar,0);
+  assert.equal(r.data.resumen.totalCentavos,0);assert.equal(JSON.stringify(r.data).includes('privado.pdf'),false);
+  assert.ok((await request('/exportar.csv?estadoPago=exentos',99)).data.includes('"exenta"'));
+ } finally {cudEstado=null;}
 });
 
 test('HTTP anual: roles reales, precio no manipulable, firma obligatoria y webhook repetido',async()=>{

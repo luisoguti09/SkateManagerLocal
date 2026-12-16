@@ -3,7 +3,7 @@ const express=require('express'),{Op}=require('sequelize');
 const {verifyToken,requireRole}=require('../middleware/auth.middleware');
 const {wrap}=require('../services/cuenta'),{fail}=require('../services/cuenta-reglas');
 const R=require('../services/licencias/cobro-reglas'),A=require('../services/licencias/anuales');
-function router({models=require('../models/licenciaanual.model'),Usuario=require('../models/usuario.model'),Config=require('../models/licenciaconfiguracion.model').Config,Beca=require('../models/licenciabeca.model').Beca,Perfil=require('../models/perfildeportivo.model'),Sede=require('../models/clubSede.model'),antecedentes,beneficioCud,provider=require('../services/licencias/proveedor').api(),env=process.env}={}){
+function router({models=require('../models/licenciaanual.model'),Usuario=require('../models/usuario.model'),Config=require('../models/licenciaconfiguracion.model').Config,Beca=require('../models/licenciabeca.model').Beca,Perfil=require('../models/perfildeportivo.model'),Sede=require('../models/clubSede.model'),Cud=require('../models/cud.model').Cud,antecedentes,beneficioCud,provider=require('../services/licencias/proveedor').api(),env=process.env}={}){
  const r=express.Router(),s=A.service({...models,Usuario,Config,Beca,provider,antecedentes,beneficioCud,env});
  r.use((_q,res,next)=>{res.set('Cache-Control','private, no-store');next();});
  r.post('/webhook',wrap(async(req,res)=>{
@@ -25,10 +25,14 @@ function router({models=require('../models/licenciaanual.model'),Usuario=require
  async function listar(req,limitar=true){const temporada=year(req),buscar=String(req.query.buscar||'').trim();if(buscar.length>100)fail(400,'Búsqueda demasiado larga.');
   const usuarios=await Usuario.findAll({where:{rol:{[Op.in]:['deportista','delegado','tecnico']},...(buscar?{[Op.or]:[{nombre:{[Op.like]:'%'+buscar+'%'}},{dni:{[Op.like]:'%'+buscar+'%'}}]}:{})},attributes:['id','rol','nombre','dni','club','estado','aprobado','documentacionAprobada','fichaMedica','fichaMedicaFecha','certificadoWada','wadaFecha'],order:[['nombre','ASC']]});
   const sedes=await require('../services/licencias/sedes-listado').porDeportista(Perfil,Sede,usuarios.filter(u=>u.rol==='deportista').map(u=>u.id),temporada);
+  const aprobados=usuarios.filter(u=>u.rol==='deportista'&&A.cuentaAprobada(u)).map(u=>u.id);
+  const exenciones=aprobados.length?await Cud.findAll({where:{usuarioId:{[Op.in]:aprobados},temporada,estado:'aprobado'},attributes:['usuarioId','estado','archivo'],raw:true}):[];
+  const conCud=new Set(exenciones.filter(c=>require('../services/cud').beneficio(c)).map(c=>c.usuarioId));
   const ls=await models.Licencia.findAll({where:{temporada,usuarioId:{[Op.in]:usuarios.map(u=>u.id)}}});const result=[];
   const intentos=await models.Intento.findAll({where:{licenciaId:{[Op.in]:ls.map(l=>l.id)}}}),operaciones=await models.Operacion.findAll({where:{licenciaId:{[Op.in]:ls.map(l=>l.id)}}});
   for(const u of usuarios){const l=ls.find(x=>x.usuarioId===u.id),i=l?intentos.find(i=>i.licenciaId===l.id):null,ops=l?operaciones.filter(o=>o.licenciaId===l.id):[];
-   result.push({id:u.id,rol:u.rol,nombre:u.nombre,dni:u.dni,club:u.club,sedes:sedes.get(u.id)||[],documentos:A.documentos({...u.toJSON(),rol:'deportista'},require('../services/documentos-vigencia').hoyArgentina()),licencia:l?.toJSON()||null,cotizacion:i?.cotizacion||l?.exencion||null,intentoEstado:i?.estado||null,operaciones:ops.map(o=>({paymentId:o.paymentId,webhook:o.webhook,...o.datos}))});
+   const estadoPago=conCud.has(u.id)&&!['conciliada','requiere_revision','pago_duplicado','en_proceso'].includes(l?.estado)?'exenta':l?.estado;
+   result.push({id:u.id,rol:u.rol,nombre:u.nombre,dni:u.dni,club:u.club,sedes:sedes.get(u.id)||[],documentos:A.documentos({...u.toJSON(),rol:'deportista'},require('../services/documentos-vigencia').hoyArgentina()),licencia:l?.toJSON()||null,estadoPago,cotizacion:estadoPago==='exenta'?(l?.exencion||null):(i?.cotizacion||null),intentoEstado:i?.estado||null,operaciones:ops.map(o=>({paymentId:o.paymentId,webhook:o.webhook,...o.datos}))});
   }const estado=String(req.query.estadoPago||'todos');
   const filtrados=require('../services/licencias/listado').filtrar(result,estado);return limitar?filtrados.slice(0,200):filtrados;
  }
@@ -40,7 +44,7 @@ function router({models=require('../models/licenciaanual.model'),Usuario=require
  r.get('/exportar.csv',requireRole('tesoreria'),wrap(async(req,res)=>{
   const rows=await listar(req,false),cell=v=>'"'+(/^[\s]*[=+@-]/.test(String(v??''))?"'":'')+String(v??'').replace(/"/g,'""')+'"';
   const lines=[['usuarioId','nombre','dni','club','temporada','fechaNacional','estadoLicencia','importeCotizadoARS','becaPorcentaje','paymentId','estadoPago','importePagoARS','fechaAprobacion','reintegradoARS','webhookRecibido','sede']];
-  for(const u of rows)for(const o of u.operaciones.length?u.operaciones:[{}])lines.push([u.id,u.nombre,u.dni,u.club,year(req),u.licencia?.fechaNacional,u.licencia?.estado,u.cotizacion?u.cotizacion.totalCentavos/100:'',u.cotizacion?.porcentaje,o.paymentId,o.estado,o.importeCentavos!==undefined?o.importeCentavos/100:'',o.fechaAprobacion,o.reintegradoCentavos!==undefined?o.reintegradoCentavos/100:'',o.webhook??'',u.sedes.join(' / ')]);
+  for(const u of rows)for(const o of u.operaciones.length?u.operaciones:[{}])lines.push([u.id,u.nombre,u.dni,u.club,year(req),u.licencia?.fechaNacional,u.estadoPago,u.cotizacion?u.cotizacion.totalCentavos/100:'',u.cotizacion?.porcentaje,o.paymentId,o.estado,o.importeCentavos!==undefined?o.importeCentavos/100:'',o.fechaAprobacion,o.reintegradoCentavos!==undefined?o.reintegradoCentavos/100:'',o.webhook??'',u.sedes.join(' / ')]);
   res.set({'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="licencias-'+year(req)+'.csv"'});res.send('\uFEFF'+lines.map(row=>row.map(cell).join(';')).join('\r\n'));
  }));
  return r;
