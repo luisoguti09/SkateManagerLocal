@@ -40,14 +40,15 @@ function service({Licencia,Intento,Operacion,Historial,Usuario,Config,Beca,provi
  }
  async function detalle(id,year,tipo='normal'){year=temporada(year);const u=await usuario(id),l=await Licencia.findOne({where:{usuarioId:id,temporada:year}}),b=await beca(id,year);
   const result={temporada:year,cuentaAprobada:cuentaAprobada(u),rol:u.rol,documentosAprobadosVigentes:documentos(u,fecha()),motivoCierre:motivoCierre(env,id,year),cobrosHabilitados:!motivoCierre(env,id,year),licencia:l?.toJSON()||null,habilitada:false,cotizacion:null,aviso:''};
+  result.exencionVigente=result.cuentaAprobada&&B.aplicar(0,b,id,year).exento;
+  result.habilitada=result.cuentaAprobada&&(l?.estado==='conciliada'||result.exencionVigente);
+  const acceso=()=>require('./plazo-acceso').aplicar(result,Number(env.MP_LICENCIAS_TEMPORADA||2027));
   const a=await antecedentes(u);result.promocionalDisponible=year>=2027&&a.promocionalDisponible;result.fechaAprobacionCuenta=a.fechaAprobacion;if(tipo==='promocional'&&!result.promocionalDisponible)tipo='normal';
-  if(!l){try{result.cotizacion=await cotizacion({usuarioId:id,temporada:year},b,null,tipo);}catch(e){result.aviso=e.message;}result.requierePago=result.cuentaAprobada&&result.cobrosHabilitados&&!!result.cotizacion;return require('./plazo-acceso').aplicar(result,u,fecha());}
-  result.habilitada=result.cuentaAprobada&&(l.estado==='conciliada'||exentaVigente(l,b));
-  if(l.estado==='exenta'&&!exentaVigente(l,b))result.aviso='La exención ya no está vigente. Consultá a Tesorería.';
+  if(!l){try{result.cotizacion=await cotizacion({usuarioId:id,temporada:year},b,null,tipo);}catch(e){result.aviso=e.message;}return acceso();}
+  if(l.estado==='exenta'&&!result.exencionVigente)result.aviso='La exención ya no está vigente. Consultá a Tesorería.';
   const i=await Intento.findOne({where:{licenciaId:l.id}});if(i){result.cotizacion=i.cotizacion;if(!result.habilitada)try{result.cotizacion=await cotizacion(l,b,null,tipo);}catch(e){result.cotizacion=null;result.aviso=e.message;}result.intento={estado:i.estado,vence:i.vence,checkoutDisponible:!!i.checkoutUrl&&new Date(i.vence).getTime()>now()};}
   else try{result.cotizacion=await cotizacion(l,b,null,tipo);}catch(e){result.aviso=e.message;}
-  result.requierePago=result.cuentaAprobada&&result.cobrosHabilitados&&!result.habilitada&&(!!result.cotizacion||!!result.intento);
-  return require('./plazo-acceso').aplicar(result,u,fecha());
+  return acceso();
  }
  async function checkout(id,year,tipo='normal',declaracion=false){year=temporada(year);permisoCobro(env,id,year);
   if(!['normal','promocional'].includes(tipo))fail(400,'Tipo de licencia inválido.');
