@@ -328,3 +328,10 @@ app-qr-credencial {
 }
 
 .accion-perfil:not(:disabled){background:#eaf3ff;color:#123f80;border:1px solid #c5ddff;border-radius:24px;margin:6px 8px 6px 0;min-height:44px}.accion-eliminar:not(:disabled){background:#ffe8ef;color:#8c1c3a;border-radius:24px;min-height:44px}
+
+.deporte-card .deporte-selector {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}

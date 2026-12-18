@@ -83,7 +83,17 @@
       </form>
     </mat-card>
 
-    <section class="profile-card" *ngIf="usuario?.rol==='deportista'"><h2>Mi deporte</h2><label>Elegí el deporte del perfil<select [(ngModel)]="deporteSeleccionado" [disabled]="guardandoPerfil"><option *ngFor="let d of deportesDisponibles" [value]="d.nombre">{{d.nombre}}</option></select></label><p *ngIf="errorCatalogo" role="alert">{{errorCatalogo}}</p><app-otros-deportes *ngIf="deporteSeleccionado && deporteSeleccionado!=='PATINAJE ARTÍSTICO'" [usuarioId]="usuario.id" [deporte]="deporteSeleccionado"></app-otros-deportes></section>
+    <section class="profile-card deporte-card" *ngIf="usuario?.rol==='deportista'">
+      <h2>Mi deporte</h2>
+      <mat-form-field appearance="outline" class="deporte-selector">
+        <mat-label>Deporte del perfil</mat-label>
+        <mat-select [(ngModel)]="deporteSeleccionado" [disabled]="guardandoPerfil || !deportesDisponibles.length">
+          <mat-option *ngFor="let d of deportesDisponibles" [value]="d.nombre">{{d.nombre}}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <p *ngIf="errorCatalogo" role="alert">{{errorCatalogo}}</p>
+      <app-otros-deportes *ngIf="deporteSeleccionado && deporteSeleccionado!=='PATINAJE ARTÍSTICO'" [usuarioId]="usuario.id" [deporte]="deporteSeleccionado"></app-otros-deportes>
+    </section>
     <mat-card class="profile-card perfiles-card" *ngIf="usuario?.rol==='deportista' && deporteSeleccionado==='PATINAJE ARTÍSTICO'">
       <h2>Perfiles Deportivos</h2>
 

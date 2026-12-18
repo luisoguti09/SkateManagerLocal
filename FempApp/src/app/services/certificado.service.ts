@@ -90,6 +90,61 @@ export class CertificadoService {
     doc.save(opts?.filename ?? `cert_${limpiar(usuario.dni)}.pdf`);
   }
 
+  async generarFederacion(datos: {
+    nombre: string; dni: string; club?: string; temporada: number;
+    deporte: string; disciplina?: string; modalidad?: string; divisional?: string; categoria?: string;
+  }, emitidoAt: string, qr: string, verificacion: string): Promise<void> {
+    const dia = this.dia(emitidoAt);
+    const fecha = new Date(`${dia}T12:00:00-03:00`).toLocaleDateString('es-AR', {
+      timeZone: 'America/Argentina/Buenos_Aires', day: 'numeric', month: 'long', year: 'numeric'
+    });
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+    const [plantilla] = await Promise.all([this.cargarPlantilla(), this.registrarFuentes(doc)]);
+    const ancho = doc.internal.pageSize.getWidth();
+    doc.addImage(plantilla, 'JPEG', 0, 0, ancho, doc.internal.pageSize.getHeight());
+    const margen = 58;
+    const anchoTexto = ancho - margen * 2;
+    const limpiar = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim();
+    const perfil = [...new Set([datos.disciplina, datos.modalidad, datos.divisional, datos.categoria].map(limpiar).filter(Boolean))].join(' · ');
+    doc.setTextColor('#111111');
+    doc.setFont('CertificadoSans', 'normal');
+    doc.setFontSize(11);
+    doc.text(`Mendoza, ${fecha}`, ancho - margen, 119, { align: 'right' });
+    doc.setFont('CertificadoSans', 'bold');
+    doc.setFontSize(16);
+    doc.text('Certificado de deportista federada/o', margen, 156);
+    const parrafos = [
+      `La Federación Mendocina de Patín certifica que ${limpiar(datos.nombre)}, DNI N.º ${limpiar(datos.dni)}, se encuentra federada/o para la temporada ${limpiar(datos.temporada)}.`,
+      [`Deporte: ${limpiar(datos.deporte)}`, perfil && `Perfil: ${perfil}`, datos.club && `Club: ${limpiar(datos.club)}`].filter(Boolean).join('\n'),
+      'Se extiende la presente a solicitud de la persona interesada.'
+    ];
+    doc.setFont('CertificadoSans', 'normal');
+    let tam = 11;
+    const preparar = () => { doc.setFontSize(tam); return parrafos.map(p => doc.splitTextToSize(p, anchoTexto) as string[]); };
+    let bloques = preparar();
+    const altura = () => bloques.reduce((sum, lineas) => sum + lineas.length * tam * 1.45 + 16, 0);
+    while (altura() > 240 && tam > 10) { tam -= 0.25; bloques = preparar(); }
+    if (altura() > 240) throw new Error('El perfil es demasiado extenso para el certificado.');
+    let y = 190;
+    for (const lineas of bloques) {
+      doc.text(lineas, margen, y, { lineHeightFactor: 1.45 });
+      y += lineas.length * tam * 1.45 + 16;
+    }
+    // Reemplaza el recuadro legal exclusivo de la constancia de torneo.
+    doc.setFillColor('#ffffff');
+    doc.rect(60, 566, ancho - 120, 221, 'F');
+    const qrY = 608;
+    doc.addImage(qr, 'PNG', 75, qrY, 108, 108);
+    doc.link(75, qrY, 108, 108, { url: verificacion });
+    doc.setFont('CertificadoSans', 'bold');
+    doc.setFontSize(12);
+    doc.text('Verificación del certificado', 205, 653);
+    doc.setFont('CertificadoSans', 'normal');
+    doc.setFontSize(10);
+    doc.text('Escaneá o tocá el código QR para consultar la vigencia.', 205, 673, { maxWidth: ancho - 265 });
+    doc.save(`Certificado-FEMPA-${datos.temporada}.pdf`);
+  }
+
   private fuentes?: Promise<string[]>;
 
   private async registrarFuentes(doc: jsPDF): Promise<void> {
