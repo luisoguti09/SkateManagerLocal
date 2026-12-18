@@ -1,0 +1,29 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+	log {
+		format json
+	}
+	servers {
+		trusted_proxies static private_ranges 100.0.0.0/8
+	}
+}
+
+:{$PORT:80} {
+	root * {{.DIST_DIR}}
+	log {
+		format json
+	}
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		Content-Security-Policy-Report-Only "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://fempapp-back-develop.up.railway.app https://maps.googleapis.com https://maps.gstatic.com; frame-src 'self' blob:; worker-src 'self' blob:"
+	}
+	respond /health 200
+	encode gzip zstd
+	try_files {path} {path}.html {path}/index.html{{if .IndexFallback}} /index.html{{end}}
+	file_server {
+		hide .git .env*
+	}
+}
