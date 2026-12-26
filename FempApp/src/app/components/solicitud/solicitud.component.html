@@ -21,7 +21,7 @@
  <h2>CUIL</h2><p *ngIf="u.cuil">{{u.cuil}}</p>
  <ng-container *ngIf="!u.cuil"><p>Completalo para gestionar tu seguro. No necesitás crear otra cuenta.</p><label>CUIL<input inputmode="numeric" maxlength="13" [(ngModel)]="form.cuil" [disabled]="busy"></label><button type="button" (click)="completarCuil()" [disabled]="busy">Guardar CUIL</button></ng-container>
  </section>
- <section class="panel" *ngIf="u.rol==='tecnico' && u.estado==='aprobado'">
+ <section class="panel" *ngIf="(u.rol==='tecnico' || u.rol==='delegado') && u.estado==='aprobado'">
  <h2>Certificado de buena conducta (opcional)</h2><p>Al reemplazarlo, la documentación vuelve a revisión; tu cuenta continúa aprobada.</p>
  <p>Revisión documental: <strong>{{u.documentacionAprobada?'Aprobada':'Pendiente'}}</strong>.</p>
  <p>Fecha registrada: <strong>{{u.certificadoAntecedentesFecha ? (u.certificadoAntecedentesFecha | date:'dd/MM/yyyy':'UTC') : 'Pendiente'}}</strong></p><label>Fecha de expedición<input type="date" [(ngModel)]="form.certificadoAntecedentesFecha" [disabled]="busy"></label>

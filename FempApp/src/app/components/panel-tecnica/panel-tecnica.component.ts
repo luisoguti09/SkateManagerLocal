@@ -9,6 +9,7 @@ import {Subscription,finalize} from 'rxjs';
 import {environment} from '../../../environments/environment';
 import {AuthService} from '../../services/auth.service';
 interface Deportista {padronId:number|null;usuarioId:number;nombre:string;dni:string;categoria:string|null;documentacionAprobada:boolean|null;}
+interface Seguimiento {temporada:number;cuentas:{id:number;nombre:string;cuenta:string;licencia:string}[];}
 interface Panel {club:string;deportistas:Deportista[];cuentasSinPadron:{usuarioId:number;nombre:string}[];eventos:any[];}
 @Component({selector:'app-panel-tecnica',standalone:true,imports:[CommonModule,FormsModule,RouterLink,CargaFempaComponent],templateUrl:'./panel-tecnica.component.html',styleUrls:['./panel-tecnica.component.scss']})
 export class PanelTecnicaComponent implements OnInit,OnDestroy {
@@ -16,10 +17,12 @@ export class PanelTecnicaComponent implements OnInit,OnDestroy {
  auth=inject(AuthService);private http=inject(HttpClient);private sanitizer=inject(DomSanitizer);
  private base=environment.SERVER_API.replace(/\/$/,'');private subscriptions=new Subscription();private archivoPeticion?:Subscription;private docPeticion?:Subscription;private version=0;
  panel:Panel|null=null;busy=false;error='';evaluaciones:any[]=[];errorEvaluaciones='';cargandoEvaluaciones=false;
- tab='resumen';buscar='';
+ tab='resumen';buscar=''; buscarSeguimiento=''; seguimiento:Seguimiento|null=null; errorSeguimiento=''; cargandoSeguimiento=false;
+ get cuentasSeguimiento(){const q=this.buscarSeguimiento.trim().toLocaleLowerCase();return this.seguimiento?.cuentas.filter(c=>c.nombre.toLocaleLowerCase().includes(q)) ?? [];}
+ cargarSeguimiento(){if(!this.delegada||this.cargandoSeguimiento)return;this.errorSeguimiento='';this.cargandoSeguimiento=true;this.subscriptions.add(this.http.get<Seguimiento>(this.base+'/tecnica/seguimiento',this.opts).pipe(finalize(()=>this.cargandoSeguimiento=false)).subscribe({next:r=>this.seguimiento=r,error:()=>{this.seguimiento=null;this.errorSeguimiento='No pudimos cargar el seguimiento del club.';}}));}
  get delegada(){return this.auth.getUsuario()?.rol==='delegado';}
- get navegacion(){return this.secciones.map(s=>({id:s.id,text:s.texto,icon:({resumen:'◈',padron:'◎',eventos:'▦',evolucion:'↗',documentos:'▤'} as Record<string,string>)[s.id]}));}
- get secciones(){return [{id:'resumen',texto:'Mi panorama'},{id:'padron',texto:'Deportistas'},{id:'eventos',texto:'Inscripciones'},{id:'evolucion',texto:'Evaluaciones'},{id:'documentos',texto:'Documentación'}].filter(s=>!this.delegada||s.id!=='evolucion');}seleccion:Deportista|null=null;documentos:string[]=[];vigencias:any[]=[];cargandoDocumentos=false;errorDocumentos='';cargandoArchivo=false;
+ get navegacion(){return this.secciones.map(s=>({id:s.id,text:s.texto,icon:({resumen:'◈',padron:'◎',eventos:'▦',evolucion:'↗',documentos:'▤',seguimiento:'◉'} as Record<string,string>)[s.id]}));}
+ get secciones(){return [{id:'resumen',texto:'Mi panorama'},{id:'padron',texto:'Deportistas'},{id:'eventos',texto:'Inscripciones'},{id:'evolucion',texto:'Evaluaciones'},{id:'documentos',texto:'Documentación'},{id:'seguimiento',texto:'Seguimiento del club'}].filter(s=>this.delegada?s.id!=='evolucion':s.id!=='seguimiento');}seleccion:Deportista|null=null;documentos:string[]=[];vigencias:any[]=[];cargandoDocumentos=false;errorDocumentos='';cargandoArchivo=false;
  archivo:{url:string;pdf:SafeResourceUrl|null;nombre:string}|null=null;
  labels:Record<string,string>={fotoPerfil:'Foto de perfil',dniFrente:'DNI · frente',dniDorso:'DNI · dorso',fichaMedica:'Ficha médica',certificadoWada:'Certificado WADA'};
  ngOnInit(){this.cargar();}
@@ -36,7 +39,8 @@ export class PanelTecnicaComponent implements OnInit,OnDestroy {
  cargarEvaluaciones(){if(this.delegada)return;this.errorEvaluaciones='';this.cargandoEvaluaciones=true;this.subscriptions.add(this.http.get<any[]>(this.base+'/evaluaciones',this.opts).pipe(finalize(()=>this.cargandoEvaluaciones=false)).subscribe({next:r=>this.evaluaciones=r,error:()=>{this.evaluaciones=[];this.errorEvaluaciones='No se pudieron consultar las evaluaciones.';}}));}
  cambiar(tab:string){
   if(this.delegada && tab==='evolucion')return;
-  if(!['resumen','padron','eventos','evolucion','documentos'].includes(tab))return;
+  if(!this.secciones.some(s=>s.id===tab))return;
+  if(tab==='seguimiento')this.cargarSeguimiento();
   this.cerrar();this.tab=tab;this.view.detectChanges();
   const section=this.host.nativeElement.querySelector('[data-section="'+tab+'"]') as HTMLElement|null;
   section?.focus({preventScroll:true});section?.scrollIntoView({block:'start',behavior:'auto'});

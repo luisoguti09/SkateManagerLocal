@@ -22,7 +22,7 @@ const Cud={findAll:async ({where})=>{
  assert.equal(where.temporada,2027);assert.equal(where.estado,'aprobado');
  return cudEstado==='aprobado'?[{usuarioId:f.u.id,estado:cudEstado,archivo:'privado.pdf'}]:[];
 }};
-const app=express();app.use(express.json());app.use('/licencias',require('../routes/licencias-anuales.router').router({models:f.m,Usuario,Perfil,Sede,Cud,Config:{findByPk:async()=>f.cfg},Beca:{findOne:async()=>null},provider:f.provider,beneficioCud:async(_id,_y,_t,b)=>b,antecedentes:async()=>({fechaAprobacion:'2026-11-10',promocionalDisponible:false}),env:f.env}));
+const app=express();app.use(express.json());app.use('/licencias',require('../routes/licencias-anuales.router').router({models:f.m,Usuario,Perfil,Sede,Cud,Config:{findByPk:async()=>f.cfg},Beca:{findOne:async()=>null,findAll:async()=>[]},provider:f.provider,beneficioCud:async(_id,_y,_t,b)=>b,antecedentes:async()=>({fechaAprobacion:'2026-11-10',promocionalDisponible:false}),env:f.env}));
 let server,base;after(()=>server?.close());
 async function request(path,id,body,method=body?'POST':'GET',headers={}){if(!server){server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));base='http://127.0.0.1:'+server.address().port;}
  const token=id?jwt.sign({id,sv:0,rol:'tesoreria'},process.env.JWT_SECRET):null;const r=await fetch(base+'/licencias'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...headers},...(body?{body:JSON.stringify(body)}:{})});return{status:r.status,data:r.headers.get('content-type')?.includes('application/json')?await r.json():await r.text()};}
@@ -32,6 +32,17 @@ test('Tesorería ve la sede en una licencia pendiente, aun sin operación de pag
  assert.deepEqual(r.data.usuarios[0].operaciones,[]);
  const csv=await request('/exportar.csv?temporada=2027&estadoPago=pendientes',99);
  assert.equal(csv.status,200);assert.ok(csv.data.includes('"sede"'));assert.ok(csv.data.includes('"Belén"'));
+});
+
+test('Correcciones quedan fuera del reclamo tanto en pantalla como en CSV',async()=>{
+ const antes={estado:f.u.estado,aprobado:f.u.aprobado};
+ Object.assign(f.u,{estado:'requiere_correcciones',aprobado:false});
+ try {
+  const r=await request('/movimientos?estadoPago=pendientes',99);
+  assert.equal(r.status,200);assert.equal(r.data.total,0);
+  const csv=await request('/exportar.csv?estadoPago=pendientes',99);
+  assert.equal(csv.status,200);assert.equal(csv.data.includes(f.u.nombre),false);
+ } finally { Object.assign(f.u,antes); }
 });
 
 test('CUD aprobado: figura exenta sin iniciar un pago, incluso en CSV y resumen',async()=>{

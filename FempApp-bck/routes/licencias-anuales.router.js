@@ -27,12 +27,14 @@ function router({models=require('../models/licenciaanual.model'),Usuario=require
   const sedes=await require('../services/licencias/sedes-listado').porDeportista(Perfil,Sede,usuarios.filter(u=>u.rol==='deportista').map(u=>u.id),temporada);
   const aprobados=usuarios.filter(u=>u.rol==='deportista'&&A.cuentaAprobada(u)).map(u=>u.id);
   const exenciones=aprobados.length?await Cud.findAll({where:{usuarioId:{[Op.in]:aprobados},temporada,estado:'aprobado'},attributes:['usuarioId','estado','archivo'],raw:true}):[];
-  const conCud=new Set(exenciones.filter(c=>require('../services/cud').beneficio(c)).map(c=>c.usuarioId));
+  const conExencion=new Set(exenciones.filter(c=>require('../services/cud').beneficio(c)).map(c=>c.usuarioId));
+  const idsAprobados=usuarios.filter(A.cuentaAprobada).map(u=>u.id);
+  if(idsAprobados.length)for(const b of await Beca.findAll({where:{usuarioId:{[Op.in]:idsAprobados},temporada,activa:true,alcance:'licencia_anual',porcentaje:100},attributes:['usuarioId'],raw:true}))conExencion.add(b.usuarioId);
   const ls=await models.Licencia.findAll({where:{temporada,usuarioId:{[Op.in]:usuarios.map(u=>u.id)}}});const result=[];
   const intentos=await models.Intento.findAll({where:{licenciaId:{[Op.in]:ls.map(l=>l.id)}}}),operaciones=await models.Operacion.findAll({where:{licenciaId:{[Op.in]:ls.map(l=>l.id)}}});
   for(const u of usuarios){const l=ls.find(x=>x.usuarioId===u.id),i=l?intentos.find(i=>i.licenciaId===l.id):null,ops=l?operaciones.filter(o=>o.licenciaId===l.id):[];
-   const estadoPago=conCud.has(u.id)&&!['conciliada','requiere_revision','pago_duplicado','en_proceso'].includes(l?.estado)?'exenta':l?.estado;
-   result.push({id:u.id,rol:u.rol,nombre:u.nombre,dni:u.dni,club:u.club,sedes:sedes.get(u.id)||[],documentos:A.documentos({...u.toJSON(),rol:'deportista'},require('../services/documentos-vigencia').hoyArgentina()),licencia:l?.toJSON()||null,estadoPago,cotizacion:estadoPago==='exenta'?(l?.exencion||null):(i?.cotizacion||null),intentoEstado:i?.estado||null,operaciones:ops.map(o=>({paymentId:o.paymentId,webhook:o.webhook,...o.datos}))});
+   const estadoPago=conExencion.has(u.id)&&!['conciliada','requiere_revision','pago_duplicado','en_proceso'].includes(l?.estado)?'exenta':l?.estado;
+   result.push({id:u.id,rol:u.rol,nombre:u.nombre,dni:u.dni,club:u.club,cuentaAprobada:A.cuentaAprobada(u),sedes:sedes.get(u.id)||[],documentos:A.documentos({...u.toJSON(),rol:'deportista'},require('../services/documentos-vigencia').hoyArgentina()),licencia:l?.toJSON()||null,estadoPago,cotizacion:estadoPago==='exenta'?(l?.exencion||null):(i?.cotizacion||null),intentoEstado:i?.estado||null,operaciones:ops.map(o=>({paymentId:o.paymentId,webhook:o.webhook,...o.datos}))});
   }const estado=String(req.query.estadoPago||'todos');
   const filtrados=require('../services/licencias/listado').filtrar(result,estado);return limitar?filtrados.slice(0,200):filtrados;
  }

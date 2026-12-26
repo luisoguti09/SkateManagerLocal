@@ -7,7 +7,7 @@ async function renovar(id,revision,files,fecha){
  try{
   await C.Usuario.sequelize.transaction(async t=>{
    const u=await C.Usuario.findByPk(id,{transaction:t,lock:t.LOCK.UPDATE});
-   if(!u || u.rol!=='tecnico' || u.estado!=='aprobado')C.R.fail(403,'Esta carga corresponde a técnicas con cuenta aprobada.');
+   if(!u || !['tecnico','delegado'].includes(u.rol) || u.estado!=='aprobado')C.R.fail(403,'Esta carga corresponde a técnicas y delegadas con cuenta aprobada.');
    if(!Number.isInteger(revision) || revision!==u.revision)C.R.fail(409,'La documentación cambió. Actualizá la pantalla antes de enviar.');
    require('./antecedentes-fecha').validar(u,{certificadoAntecedentesFecha:fecha},prepared);
    anterior=u.certificadoAntecedentes;

@@ -32,7 +32,7 @@ test('migración aditiva repetible conserva la columna original',async()=>{
 test('pagos confirmados y exenciones no se mezclan; duplicados y reintegros no inflan total',()=>{
  const {filtrar,resumen}=require('../services/licencias/listado');
  const op={paymentId:'7',aprobado:true,estado:'approved',importeCentavos:11500000,reintegradoCentavos:0};
- const rows=[{licencia:{estado:'conciliada'},operaciones:[op]},{licencia:{estado:'exenta'},operaciones:[]},{licencia:null,operaciones:[]},{licencia:{estado:'requiere_revision'},operaciones:[{...op,paymentId:'8',reintegradoCentavos:100}]}];
+ const rows=[{licencia:{estado:'conciliada'},operaciones:[op]},{licencia:{estado:'exenta'},operaciones:[]},{cuentaAprobada:true,licencia:null,operaciones:[]},{licencia:{estado:'requiere_revision'},operaciones:[{...op,paymentId:'8',reintegradoCentavos:100}]}];
  assert.equal(filtrar(rows,'confirmados').length,1);assert.equal(filtrar(rows,'pendientes').length,1);assert.equal(filtrar(rows,'exentos').length,1);assert.equal(filtrar(rows,'revision').length,1);assert.equal(resumen(rows).totalCentavos,11500000);assert.equal(resumen([...rows,rows[0]]).totalCentavos,11500000);assert.throws(()=>filtrar(rows,'cualquiera'),e=>e.status===400);
 });
 test('gráfico mensual usa fecha aprobada de Argentina y no cuenta exenciones como ingresos',()=>{

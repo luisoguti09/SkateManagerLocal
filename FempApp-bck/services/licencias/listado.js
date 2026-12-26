@@ -3,11 +3,11 @@ const estadoEfectivo=u=>u.estadoPago??u.licencia?.estado;
 function filtrar(rows,estado){
  if(!['todos','confirmados','pendientes','exentos','revision'].includes(estado))fail(400,'Filtro de pagos inválido.');
  return rows.filter(u=>{const s=estadoEfectivo(u);
-  if(estado==='todos')return true;
+  if(estado==='todos')return u.cuentaAprobada===true || ['conciliada','requiere_revision','pago_duplicado','en_proceso'].includes(s) || !!u.operaciones?.length;
   if(estado==='confirmados')return s==='conciliada';
   if(estado==='exentos')return s==='exenta';
   if(estado==='revision')return ['requiere_revision','pago_duplicado'].includes(s);
-  return !['conciliada','exenta','requiere_revision','pago_duplicado'].includes(s);
+  return u.cuentaAprobada===true && !['conciliada','exenta','requiere_revision','pago_duplicado','en_proceso'].includes(s);
  });
 }
 function resumen(rows){

@@ -37,6 +37,7 @@ async function completa(u) {
     if(edad===null)R.fail(400,'Completá una fecha de nacimiento válida para determinar la documentación requerida.');
     if(edad<18)R.fail(400,'Para solicitar una cuenta de técnica debés tener 18 años cumplidos.');
   }
+  if(politica(u).obligatorios.includes('certificadoAntecedentes') && !await F.existe(u.certificadoAntecedentes,'certificadoAntecedentes')) R.fail(400,'Cargá el certificado de antecedentes penales.');
   if(politica(u).obligatorios.includes('fotoPerfil') && !await F.existe(u.fotoPerfil,'fotoPerfil')) R.fail(400,'Cargá tu foto de perfil.');
   if(deportiva(u) && dniRequerido() && (!await F.existe(u.dniFrente,'dniFrente') || !await F.existe(u.dniDorso,'dniDorso'))) R.fail(400,'La licencia provincial requiere frente y dorso del DNI.');
 }

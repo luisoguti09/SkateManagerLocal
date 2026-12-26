@@ -18,6 +18,12 @@ async function miembro(req){
  if(!u || u.rol!=='deportista' || u.estado!=='aprobado' || u.club!==req.cuenta.club)C.R.fail(403,'Solo podés consultar cuentas aprobadas de deportistas de tu club actual.');
  return u;
 }
+router.get('/seguimiento',requireRole('delegado'),C.wrap(async(req,res)=>{
+ const {Licencia}=require('../models/licenciaanual.model');
+ const {Beca}=require('../models/licenciabeca.model');
+ const {Cud}=require('../models/cud.model');
+ res.json(await require('../services/seguimiento-club').listar(req.cuenta.club,{Usuario:C.Usuario,Licencia,Beca,Cud}));
+}));
 router.get('/panel',C.wrap(async(req,res)=>{
  const [padron,cuentas]=await Promise.all([
   Alcance.deportistas(req.cuenta),
