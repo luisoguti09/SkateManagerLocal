@@ -134,7 +134,7 @@ app.use('/licencias-becas',require('./routes/licencias-becas.router'));
 app.use('/deportes-catalogo',require('./routes/deportes-catalogo.router'));
 app.use('/licencias-config',require('./routes/licencias-config.router'));
 app.use('/asistencias', require('./routes/asistencias.router'));
-app.use('/perfiles-deportivos', perfilesDeportivosRouter);
+app.use('/perfiles-deportivos', require('./middleware/licencia-panel').verificarLicenciaPanel, perfilesDeportivosRouter);
 app.use('/evaluaciones', evaluacionesRouter);
 app.use('/clubes', clubesRouter);
 app.use('/padron-import', padronImportRouter);

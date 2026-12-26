@@ -8,7 +8,7 @@ import {finalize} from 'rxjs';
 import {AuthService} from '../../services/auth.service';
 import {environment} from '../../../environments/environment';
 @Component({standalone:true,imports:[CudComponent,CommonModule,FormsModule,RouterLink],template:`
-<main><header class="page-header"><img src="assets/icons/MARCAFEMPA1.png" alt="FEMPA"><span class="eyebrow">FEMPA · TU CUENTA</span><a [routerLink]="gestion?'/dashboard-tesoreria':'/perfil'">{{gestion?'← Tesorería':'Mi perfil'}}</a><h1>{{gestion?'Pagos de licencias':titulo}}</h1><a *ngIf="!gestion && datos && !datos.requierePago" [routerLink]="dashboard">Ir a mi panel →</a><button *ngIf="!gestion" (click)="salir()">Cerrar sesión</button>
+<main><header class="page-header"><img src="assets/icons/MARCAFEMPA1.png" alt="FEMPA"><span class="eyebrow">FEMPA · TU CUENTA</span><a *ngIf="gestion || (datos && !datos.requierePago)" [routerLink]="gestion?'/dashboard-tesoreria':'/perfil'">{{gestion?'← Tesorería':'Mi perfil'}}</a><h1>{{gestion?'Pagos de licencias':titulo}}</h1><a *ngIf="!gestion && datos && !datos.requierePago" [routerLink]="dashboard">Ir a mi panel →</a><button *ngIf="!gestion" (click)="salir()">Cerrar sesión</button>
 </header><p *ngIf="error" role="alert" class="alerta">{{error}}</p><p *ngIf="mensaje" role="status">{{mensaje}}</p>
 <section class="periodo"><label>Temporada<input type="number" [(ngModel)]="temporada" min="2020" max="2100" [disabled]="busy"></label><button (click)="cargar()" [disabled]="busy">Consultar temporada</button></section>
 <ng-container *ngIf="!gestion && datos"><p class="season">Temporada {{datos.temporada}}</p><p>{{datos.rol==='delegado'?'Pago único de cuota anual':'Pago único de licencia anual provincial'}}</p>

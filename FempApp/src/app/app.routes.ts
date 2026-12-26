@@ -11,15 +11,15 @@ import { DashboardTecnicoComponent } from './dashboard-tecnico/dashboard-tecnico
 import { DialogsComponent } from './components/dialogs/dialogs.component';
 import { UsuariosComponent } from './components/usuarios/usuarios.component';
 import { DocumentacionComponent } from './components/documentacion/documentacion.component';
-import { authGuard, sessionGuard } from './guards/auth.guard';
+import { authGuard } from './guards/auth.guard';
 import { adminGuard } from './guards/admin.guard';
 import { EventEditorComponent } from './admin/eventos/event-editor/event-editor.component';
 import { EventsListComponent } from './admin/eventos/events-list/events-list.component';
 import { EventQrComponent } from './admin/eventos/event-qr/event-qr.component';
 
 export const routes: Routes = [
-  {path:'mi-certificado',canActivate:[sessionGuard],loadComponent:()=>import('./components/federado/federado.component').then(m=>m.FederadoComponent)},
-  { path: 'mi-solicitud', canActivate: [sessionGuard], loadComponent: () => import('./components/solicitud/solicitud.component').then(m => m.SolicitudComponent) },
+  {path:'mi-certificado',canActivate:[authGuard],loadComponent:()=>import('./components/federado/federado.component').then(m=>m.FederadoComponent)},
+  { path: 'mi-solicitud', canActivate: [authGuard], data: { permitirSolicitud: true }, loadComponent: () => import('./components/solicitud/solicitud.component').then(m => m.SolicitudComponent) },
   { path: 'recuperar-cuenta', loadComponent: () => import('./components/recuperar-cuenta/recuperar-cuenta.component').then(m => m.RecuperarCuentaComponent) },
   { path: 'login', component: LoginComponent }, // canActivate: [noAuthGuard] },
   { path: 'registro', component: RegistroComponent }, // canActivate: [noAuthGuard] },
