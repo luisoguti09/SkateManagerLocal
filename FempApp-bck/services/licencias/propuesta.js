@@ -77,7 +77,9 @@ function cotizarAprobacion(c,hoy,rol,aprobacion,tipo='normal'){
  if(tipo==='promocional'&&(rol!=='deportista'||c.temporada<2027))throw new Error('La licencia promocional no corresponde a esta cuenta o temporada.');
  if(!fecha(aprobacion)||aprobacion>hoy)throw new Error('No se encontró una fecha válida de aprobación de la cuenta. Tesorería debe revisar el historial.');
  const config=validar(c),referencia=aprobacion<config.tramos[0].desde?config.tramos[0].desde:aprobacion;
- const q=cotizarActual(config,referencia,rol),d=q.descuento;
+ const aprobado=cotizarActual(config,referencia,rol);
+ const vencido=tipo==='normal'&&rol==='deportista'&&hoy>aprobado.vencimiento;
+ const q=vencido?cotizarActual(config,hoy,rol):aprobado,d=q.descuento;
  const importe=tipo==='promocional'?config.importePromocional:q.importe;
  const porcentaje=tipo==='normal'&&rol==='deportista'&&d.activo&&hoy>=d.desde&&hoy<=d.hasta?d.porcentaje:0;
  const importeCentavos=importe*100,descuentoCentavos=Math.round(importeCentavos*porcentaje/100);
